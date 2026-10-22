@@ -29,6 +29,7 @@ import { ContentHistory } from "./content-history.mjs";
 import { ContentReview } from "./content-review.mjs";
 import { QueryProjects } from "./query-projects.mjs";
 import { QuerySharing } from "./query-sharing.mjs";
+import { ConnectionSharing } from "./connection-sharing.mjs";
 import { chartSourceKey, validateChartConfig } from "../shared/chart-data.mjs";
 import { PIVOT_LIMITS, pivotLayoutOnly, pivotSourceKey, restorePivotLayouts, validatePivotFields } from "../shared/pivot-config.mjs";
 import { FILTER_VALUE_LIMITS, FILTER_MONTH_VALUE_LIMITS, filterValuesQuery, filterValueOption } from "./filter-values.mjs";
@@ -106,6 +107,7 @@ export class Workbench extends EventEmitter {
         this.artifacts = new ArtifactsStore({ native, artifactsRoot, id });
         this.projects = new QueryProjects(this);
         this.sharing = new QuerySharing(this);
+        this.connectionSharing = new ConnectionSharing(this);
         this.dashboards = new DashboardStore({ native, id });
         this.dashboardRefreshes = new Map();
         this.dashboardDeletions = new Set();
@@ -487,6 +489,7 @@ export class Workbench extends EventEmitter {
         if (action.startsWith("content.")) return this.contentReview.action(action, payload);
         if (action.startsWith("projects.")) return this.projects.action(action, payload);
         if (action.startsWith("share.")) return this.sharing.action(action, payload);
+        if (action.startsWith("connections.export.")) return this.connectionSharing.action(action, payload);
         switch (action) {
             case "result.branch": return this.branchResult(payload);
             case "artifacts.catalog": {
@@ -2407,6 +2410,7 @@ export class Workbench extends EventEmitter {
     async close() {
         this.closed = true; this.schemaRequestGeneration++; this.schemaProvenance = null; this.state.schemaLoading = false;
         this.sharing.clear();
+        this.connectionSharing.clear();
         this.contentReview.shares.clear(); this.contentReview.proposals.clear();
         this.dashboardProposals.clear();
         for (const batch of this.dashboardRefreshes.values()) batch.cancelled = true;

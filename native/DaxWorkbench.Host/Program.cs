@@ -96,6 +96,7 @@ public static class Program
         "connections.discover" => new { connections = registry.Discover() },
         "connection.add" => new { connection = registry.Add(parameters) },
         "connection.details" => registry.Inspect(parameters.Required("connectionId", 256)),
+        "connections.export" => registry.Export(parameters),
         "store.read" => store.Read(parameters.Required("key", 256)),
         "store.write" => StoreWrite(parameters, store),
         _ => throw new HostError("METHOD_NOT_FOUND", "This native protocol method is not supported.")

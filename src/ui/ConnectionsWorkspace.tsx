@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ConnectionDetails, Snapshot } from "../contracts/workbench";
 import type { Action } from "./useWorkbench";
 import { ConnectionForm } from "./Drawers";
+import { ConnectionExport } from "./ConnectionExport";
 import { api, errorMessage } from "./api";
 import { connectionKindLabel } from "./model";
 import { Icon } from "./icons";
@@ -15,7 +16,7 @@ export function ConnectionsWorkspace({ state, action, connected, hidden, inert, 
   const activeId = state.documents.find(doc => doc.id === state.activeDocumentId)?.connectionId;
   const [selected, setSelected] = useState(activeId ?? state.connections[0]?.id ?? "");
   const [search, setSearch] = useState("");
-  const [mode, setMode] = useState<"browse" | "add" | "import">("browse");
+  const [mode, setMode] = useState<"browse" | "add" | "import" | "export">("browse");
   const [details, setDetails] = useState<{ key: string; value: ConnectionDetails }>();
   const [detailError, setDetailError] = useState("");
   const [error, setError] = useState("");
@@ -23,6 +24,7 @@ export function ConnectionsWorkspace({ state, action, connected, hidden, inert, 
   const [busy, setBusy] = useState("");
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState(false);
+  const [exportBusy, setExportBusy] = useState(false);
   const [mobilePane, setMobilePane] = useState<"list" | "detail">(activeId ? "detail" : "list");
   const dirtyChanged = useCallback((value: boolean) => setDraft(value), []);
   useEffect(() => { onDirtyChange(draft); return () => onDirtyChange(false); }, [draft, onDirtyChange]);
@@ -63,8 +65,9 @@ export function ConnectionsWorkspace({ state, action, connected, hidden, inert, 
       <div><h2>Connection settings</h2><p>Inspect a profile without changing your query. Open a query only when you are ready.</p></div>
       <div className="button-row">
         <button className="button connections-browse-toggle" onClick={() => setMobilePane(value => value === "list" ? "detail" : "list")}>{mobilePane === "list" ? "Back to details" : "Browse connections"}</button>
-        <button className="button" onClick={() => { setMode("import"); setMobilePane("detail"); }} disabled={!available || Boolean(busy)}>Import bundle</button>
-        <button className="button primary" onClick={() => { setMode("add"); setMobilePane("detail"); }} disabled={!available || Boolean(busy)}><Icon name="plus" size={14}/>Add connection</button>
+        <button className="button" onClick={() => { setMode("export"); setMobilePane("detail"); }} disabled={!available || Boolean(busy) || exportBusy}>Export connections</button>
+        <button className="button" onClick={() => { setMode("import"); setMobilePane("detail"); }} disabled={!available || Boolean(busy) || exportBusy}>Import bundle</button>
+        <button className="button primary" onClick={() => { setMode("add"); setMobilePane("detail"); }} disabled={!available || Boolean(busy) || exportBusy}><Icon name="plus" size={14}/>Add connection</button>
       </div>
     </header>
     <div className="connections-body" data-mobile-pane={mobilePane}>
@@ -72,7 +75,7 @@ export function ConnectionsWorkspace({ state, action, connected, hidden, inert, 
         <label className="connections-search"><span className="sr-only">Search connections</span><Icon name="search" size={15}/><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search name, model or transport"/></label>
         <div className="connections-count">{filtered.length} of {state.connections.length} connections</div>
         <div className="connection-profiles">
-          {filtered.map(item => <button key={item.id} className={mode === "browse" && selected === item.id ? "is-selected" : ""} aria-pressed={mode === "browse" && selected === item.id}
+          {filtered.map(item => <button key={item.id} disabled={exportBusy} className={mode === "browse" && selected === item.id ? "is-selected" : ""} aria-pressed={mode === "browse" && selected === item.id}
             onClick={() => { setSelected(item.id); setMode("browse"); setMobilePane("detail"); setError(""); setNotice(""); }}>
             <Icon name="database" size={16}/><span><strong>{item.name}</strong><small>{item.model || connectionKindLabel(item.kind)}</small><small>{connectionKindLabel(item.kind)}{item.id === activeId ? " · Current query" : ""}</small></span>
           </button>)}
@@ -83,8 +86,8 @@ export function ConnectionsWorkspace({ state, action, connected, hidden, inert, 
           {discovery && <p role="status">{discovery.status === "unavailable" ? "Connection discovery needs attention." : `${discovery.loaded} configured profiles available.`}</p>}
           {discovery?.warning && <p className="field-error" role="alert">{discovery.warning}</p>}
           {!!discovery?.issues.length && <details><summary>{discovery.issues.length} profile{discovery.issues.length === 1 ? " needs" : "s need"} attention</summary>{discovery.issues.map((issue, index) => <p key={index}><strong>{issue.name}</strong>: {issue.message}</p>)}</details>}
-          {state.hostMode === "copilot-canvas" && <button className="button small" disabled={!available || Boolean(busy)} onClick={() => void perform("connections.refresh")}><Icon name="refresh" size={13}/>{busy === "connections.refresh" ? "Refreshing..." : "Refresh DAX MCP connections"}</button>}
-          <button className="button small" disabled={!available || Boolean(busy)} onClick={() => void perform("connections.discover")}>{busy === "connections.discover" ? "Discovering..." : "Discover Power BI Desktop"}</button>
+          {state.hostMode === "copilot-canvas" && <button className="button small" disabled={!available || Boolean(busy) || exportBusy} onClick={() => void perform("connections.refresh")}><Icon name="refresh" size={13}/>{busy === "connections.refresh" ? "Refreshing..." : "Refresh DAX MCP connections"}</button>}
+          <button className="button small" disabled={!available || Boolean(busy) || exportBusy} onClick={() => void perform("connections.discover")}>{busy === "connections.discover" ? "Discovering..." : "Discover Power BI Desktop"}</button>
           <p className="field-help">Reads local profiles only. No sign-in, model query or dashboard rebinding.</p>
         </div>
       </aside>
@@ -124,9 +127,10 @@ export function ConnectionsWorkspace({ state, action, connected, hidden, inert, 
           </details>
         </>}
         {mode === "browse" && !profile && <p className="connections-empty">Select a connection from the list to inspect its settings.</p>}
-        <div className="connection-create" hidden={mode === "browse"}>
+        <ConnectionExport state={state} action={action} available={available && !busy} hidden={hidden || mode !== "export"} onBusyChange={setExportBusy}/>
+        <div className="connection-create" hidden={mode === "browse" || mode === "export"}>
           <button className="button quiet" onClick={() => setMode("browse")}>Back to connection details</button>
-          <ConnectionForm state={state} action={action} mode={mode} onDirtyChange={dirtyChanged} onSaved={id => { if (id) setSelected(id); setMode("browse"); setReload(value => value + 1); setNotice("Connection configuration saved. No query executed."); }}/>
+          <ConnectionForm state={state} action={action} mode={mode === "export" ? "browse" : mode} onDirtyChange={dirtyChanged} onSaved={id => { if (id) setSelected(id); setMode("browse"); setReload(value => value + 1); setNotice("Connection configuration saved. No query executed."); }}/>
         </div>
       </div>
     </div>

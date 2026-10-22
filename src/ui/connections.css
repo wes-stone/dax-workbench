@@ -44,6 +44,24 @@
 .connection-create { max-width: 720px; }
 .connection-create .drawer-intro { padding-left: 0; }
 .connections-empty { padding: 16px; color: var(--wb-muted); line-height: 1.6; }
+.connection-export { max-width: 860px; }
+.connection-export[hidden] { display: none; }
+.connection-export h3 { margin: 0 0 12px; font-size: 18px; }
+.connection-export-selection { margin: 22px 0; padding: 0; border: 0; min-width: 0; }
+.connection-export-selection legend { font-weight: 600; margin-bottom: 12px; }
+.connection-export .button-row { flex-wrap: wrap; gap: 10px; }
+.connection-export .button-row > span { color: var(--wb-muted); margin-right: auto; }
+.connection-export-choices { max-height: 340px; overflow: auto; margin-top: 12px; border-block: 1px solid var(--wb-border); }
+.connection-export-choice { display: flex; align-items: flex-start; gap: 12px; padding: 12px 4px; cursor: pointer; }
+.connection-export-choice + .connection-export-choice { border-top: 1px solid var(--wb-border-muted); }
+.connection-export-choice input { flex: none; margin-top: 3px; }
+.connection-export-choice span { min-width: 0; overflow-wrap: anywhere; }
+.connection-export-choice strong { font-weight: 600; }
+.connection-export-choice small { display: block; color: var(--wb-muted); margin-top: 4px; line-height: 1.5; }
+.connection-export-preview { margin-top: 28px; }
+.connection-export-preview h4 { margin-bottom: 10px; }
+.connection-export-code { max-height: 360px; overflow: auto; padding: 14px; border: 1px solid var(--wb-border); border-radius: 4px; background: var(--wb-subtle); color: var(--wb-fg); font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.connection-export-actions { border-top: 1px solid var(--wb-border); margin-top: 24px; padding-top: 16px; }
 @media (max-width: 900px) {
   .connections-heading { padding: 16px; flex-wrap: wrap; gap: 12px; }
   .connections-body { grid-template-columns: minmax(205px, 33%) minmax(0, 1fr); }

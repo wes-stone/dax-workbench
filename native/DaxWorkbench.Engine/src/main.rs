@@ -409,6 +409,7 @@ fn spawn_input(
                 method if method.starts_with("results.") => queue(&shared, &results, work),
                 "connections.list"
                 | "connections.import"
+                | "connections.export"
                 | "connections.discover"
                 | "connection.add"
                 | "connection.details"

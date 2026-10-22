@@ -7,6 +7,7 @@
   "src/application/authoring.mjs",
   "src/application/builder-editor.mjs",
   "src/application/bundled-models.mjs",
+  "src/application/connection-sharing.mjs",
   "src/application/content-history.mjs",
   "src/application/content-review.mjs",
   "src/application/dashboard-proposals.mjs",

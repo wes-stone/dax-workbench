@@ -91,6 +91,12 @@ Sharing is deliberate, and the recipient connects independently.
 
 ![A reviewed model starter-kit export, before creation or sharing.](media/share-model-kit.png)
 
+**Share selected connection settings.** Source builds also include
+**Connections > Export connections**: choose profiles, review credential-free
+YAML, then download a ZIP for the recipient to import. Nothing is preselected
+or uploaded. See [connection export and import](docs/connection-sharing.md).
+This feature is not included in the existing `v0.1.0-pilot.1` download.
+
 All screenshots use synthetic Contoso data. The isolated preview has no live
 Copilot integration; the notebook shows an offline run. See
 [image provenance](media/capture-manifest.json) for preview/release differences.

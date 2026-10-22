@@ -19,6 +19,10 @@ export interface ConnectionDetails {
   connectionId: string; source: string; authentication: string; connectionString: string | null;
   properties: { name: string; value: string; redacted: boolean }[]; notice: string;
 }
+export interface ConnectionExportPreview {
+  id: string; filename: string; connectionCount: number; bytes: number; expiresAt: string;
+  files: { name: string; content: string }[]; warnings: string[];
+}
 export interface ModelObject {
   id: string; name: string; kind: "table" | "column" | "measure" | "relationship";
   table?: string; dataType?: string; expression?: string; description?: string;

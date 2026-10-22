@@ -127,14 +127,18 @@ public sealed partial class ConnectionRegistry(LocalStore store)
     }
     public ConnectionDescriptor AddPowerBiRest(string name, string workspaceId, string datasetId, string? tenantId = null, string authMode = "azure-cli")
     {
-        ValidateName(name);
         var profile = PowerBiRestProfile.Create(workspaceId, datasetId, tenantId, authMode);
+        var entry = CreateRest(name, profile);
+        store.AddConnections([entry]);
+        return entry.Descriptor();
+    }
+    private static RegistryEntry CreateRest(string name, PowerBiRestProfile profile, string? id = null)
+    {
+        ValidateName(name);
         var bytes = Encoding.UTF8.GetBytes(profile.ConnectionString());
         try
         {
-            var entry = new RegistryEntry("named:" + Guid.NewGuid().ToString("N"), name, "powerbi-rest", profile.DatasetId, LocalStore.Protect(bytes));
-            store.AddConnections([entry]);
-            return entry.Descriptor();
+            return new RegistryEntry(id ?? "named:" + Guid.NewGuid().ToString("N"), name, "powerbi-rest", profile.DatasetId, LocalStore.Protect(bytes));
         }
         finally { CryptographicOperations.ZeroMemory(bytes); }
     }
@@ -223,6 +227,12 @@ public sealed partial class ConnectionRegistry(LocalStore store)
                 yaml.Load(reader);
                 if (yaml.Documents.Count != 1 || yaml.Documents[0].RootNode is not YamlMappingNode root)
                     throw new HostError("INVALID_BUNDLE", "A YAML bundle must contain one mapping document.");
+                if (Child(root, "workbench_connection_version") != null)
+                {
+                    if (entries.Count >= 500) throw new HostError("IMPORT_LIMIT", "At most 500 connections may be imported.");
+                    entries.Add(ImportPortable(root, file));
+                    continue;
+                }
                 var nodes = BundleConnections(root, Path.GetFileNameWithoutExtension(file));
                 foreach (var (name, node) in nodes)
                 {

@@ -18,6 +18,8 @@
     "test:release": "node --test tests\\release-package.test.mjs",
     "test:connections": "node --test tests\\connection-sharing.test.mjs tests\\connection-export-native.test.mjs",
     "test:connections:browser": "node scripts\\test-connection-export-browser.mjs",
+    "test:tabs": "node --test tests\\close-all-tabs.test.mjs",
+    "test:tabs:browser": "node scripts\\test-close-all-browser.mjs",
     "package:review": "node scripts\\package-release.mjs --review-only",
     "package:release": "node scripts\\package-release.mjs"
   },

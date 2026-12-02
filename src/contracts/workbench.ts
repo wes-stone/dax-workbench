@@ -159,7 +159,8 @@ export interface SafeContext {
 // GET /api/state returns Snapshot; GET /api/result?runId=&resultSetId=&offset=&limit= returns ResultPage.
 // POST /api/action names:
 // document.create {title?}; document.select {id}; document.close {id}; document.update {id,revision,query?,title?,parameters?};
-// document.closeAll {documentIds,activeDocumentId}; UI-only, saves all connected drafts, preserves recoverable tabs, opens one blank query.
+// document.closeAll {documentIds,activeDocumentId,discardClosedIds?}; UI-only, saves all connected drafts, preserves recoverable tabs, opens one blank query.
+//   When recoverable tabs would exceed 20, discardClosedIds must list exactly the oldest overflowing closed IDs the person confirmed discarding.
 // proposal.accept {documentId,proposalId}; proposal.reject {documentId,proposalId};
 // connection.select {connectionId}; connection.add {name,connectionString,authMode?};
 // connection.add {kind:"windows-msolap",name,connectionString,authMode:"connection-string"};

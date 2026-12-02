@@ -540,27 +540,35 @@ export class Workbench extends EventEmitter {
               return this.snapshot();
             }
             case "document.closeAll": {
-                const { documentIds, activeDocumentId } = payload;
-                if (!Array.isArray(documentIds) || !documentIds.length || documentIds.length > 10
-                    || documentIds.some(id => typeof id !== "string" || !id) || new Set(documentIds).size !== documentIds.length
-                    || typeof activeDocumentId !== "string")
+                const { documentIds, activeDocumentId, discardClosedIds = [] } = payload;
+                const validIds = list => Array.isArray(list) && list.every(id => typeof id === "string" && id) && new Set(list).size === list.length;
+                if (!validIds(documentIds) || !documentIds.length || documentIds.length > 10
+                    || typeof activeDocumentId !== "string" || !validIds(discardClosedIds) || discardClosedIds.length > 20)
                     throw fail("INVALID_INPUT", "Provide the current open query IDs and active document before closing all tabs.");
-                const ids = [...documentIds];
+                const ids = [...documentIds], discards = [...discardClosedIds];
                 const assertTabs = state => {
                     if (state.activeDocumentId !== activeDocumentId || state.documents.length !== ids.length
                         || state.documents.some((doc, index) => doc.id !== ids[index]))
                         throw fail("REVISION_CONFLICT", "The open tabs changed. Review the tab strip and retry Close all tabs; no tabs were closed.");
+                    // Overflow evicts the oldest recoverable drafts only when the person confirmed exactly those IDs.
+                    const overflow = Math.max(0, (state.closedDocuments?.length ?? 0) + ids.length - 20);
+                    const oldest = (state.closedDocuments ?? []).slice(0, overflow).map(doc => doc.id);
+                    if (overflow && !discards.length)
+                        throw fail("CLOSED_DOCUMENT_LIMIT", "Recoverable tabs are full. Confirm discarding the oldest recoverable drafts to close all tabs; no tabs were closed.");
+                    if (discards.length !== oldest.length || discards.some((id, index) => id !== oldest[index]))
+                        throw fail("REVISION_CONFLICT", "Recoverable tabs changed. Review Close all tabs again; no tabs were closed.");
                 };
                 assertTabs(this.state);
                 return this.authoring.perform(() => this.mutate(next => {
                     assertTabs(next);
                     const active = this.#document(next);
+                    next.closedDocuments = (next.closedDocuments ?? []).slice(discards.length);
                     this.#retainClosedDocuments(next, next.documents);
                     const replacement = makeDocument();
                     replacement.query = ""; replacement.connectionId = active.connectionId;
                     next.documents = [replacement];
                     this.#focusDocument(next, replacement, "editor");
-                    return { closedCount: ids.length };
+                    return { closedCount: ids.length, discardedCount: discards.length };
                 }));
             }
             case "document.select":

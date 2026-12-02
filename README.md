@@ -63,6 +63,14 @@ source references, so the analysis is not buried in a chat or reduced to a PNG.
 
 ![A saved monthly units-sold visual in Artifacts.](media/saved-visual.png)
 
+**Close all tabs without getting stuck at the recovery limit.** Source builds
+keep up to 20 closed drafts. If closing all tabs would exceed that limit,
+Workbench names the oldest recoverable drafts and asks before permanently
+discarding them. Cancel keeps the tabs unchanged; confirming saves connected
+editors, closes all tabs and opens one blank query. Active runs block closure.
+Saved library queries, run history and pinned results are unchanged. This fix
+is not included in the existing `v0.1.0-pilot.1` download.
+
 ## Turn a query into something reusable
 
 **Choose the next destination.** Preview selected queries as a Python project,

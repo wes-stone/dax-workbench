@@ -58,7 +58,9 @@ export function App() {
   const [closing, setClosing] = useState(false);
   const [closingAll, setClosingAll] = useState(false);
   const [tabNotice, setTabNotice] = useState("");
+  const [closeAllDiscards, setCloseAllDiscards] = useState<{ id: string; title: string }[] | null>(null);
   const closeAllPending = useRef(false);
+  const closeAllDialog = useRef<HTMLDialogElement>(null);
   const [transitioning, setTransitioning] = useState(false);
   const [authoringId, setAuthoringId] = useState("");
   const authoring = useRef("");
@@ -156,9 +158,7 @@ export function App() {
   const closeAllBlocked = !connected ? "Reconnect before closing query tabs."
     : state?.runs.some(run => state.documents.some(doc => doc.id === run.documentId) && RUNNING.has(run.status))
       ? "Cancel or finish running queries before closing all tabs."
-      : artifactDirty || visualDraftDirty || dashboardDirty || libraryEditing ? "Finish the unsaved dashboard, artifact or library edit before closing all tabs."
-        : (state?.closedDocuments?.length ?? 0) + (state?.documents.length ?? 0) > 20
-          ? "Recoverable tabs are full. Reopen an unwanted tab and use Discard and close to free space." : "";
+      : artifactDirty || visualDraftDirty || dashboardDirty || libraryEditing ? "Finish the unsaved dashboard, artifact or library edit before closing all tabs." : "";
   const builderSide = state?.layout?.builderSide ?? "right";
   const hasDocument = Boolean(active);
   useLayoutEffect(() => {
@@ -272,16 +272,25 @@ export function App() {
     catch (reason) { setError(errorMessage(reason)); }
     finally { schemaRefreshPending.current = false; }
   }
-  async function closeAllTabs() {
+  function requestCloseAll() {
+    if (closeAllPending.current || !latest.current) return;
+    const { documents, closedDocuments = [] } = latest.current;
+    const overflow = Math.max(0, closedDocuments.length + documents.length - 20);
+    if (overflow) setCloseAllDiscards(closedDocuments.slice(0, overflow).map(doc => ({ id: doc.id, title: doc.title })));
+    else void closeAllTabs([]);
+  }
+  async function closeAllTabs(discardClosedIds: string[]) {
     if (closeAllPending.current || !latest.current) return;
     closeAllPending.current = true; setClosingAll(true); setTabNotice("");
     const { documents, activeDocumentId } = latest.current;
     try {
       // The controller coordinates draft saving across every connected canvas.
-      const result = await action<{ closedCount: number }>("document.closeAll", { documentIds: documents.map(doc => doc.id), activeDocumentId });
-      setTabNotice(`${result.closedCount} query tab${result.closedCount === 1 ? "" : "s"} closed. Drafts are recoverable with Reopen closed query. A blank query is ready.`);
+      const result = await action<{ closedCount: number; discardedCount: number }>("document.closeAll", { documentIds: documents.map(doc => doc.id), activeDocumentId, discardClosedIds });
+      const discarded = result.discardedCount ? ` ${result.discardedCount} oldest recoverable draft${result.discardedCount === 1 ? " was" : "s were"} discarded.` : "";
+      setTabNotice(`${result.closedCount} query tab${result.closedCount === 1 ? "" : "s"} closed. Drafts are recoverable with Reopen closed query.${discarded} A blank query is ready.`);
+      setCloseAllDiscards(null);
       requestAnimationFrame(() => commands.current?.focus());
-    } catch (reason) { setError(errorMessage(reason)); }
+    } catch (reason) { setCloseAllDiscards(null); setError(errorMessage(reason)); }
     finally { closeAllPending.current = false; setClosingAll(false); }
   }
   async function flushThen(actionName: string, payload: object = {}) {
@@ -316,8 +325,14 @@ export function App() {
     return () => dialog?.close();
   }, [closeId]);
   useEffect(() => {
+    if (!closeAllDiscards) return;
+    const dialog = closeAllDialog.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [closeAllDiscards]);
+  useEffect(() => {
     function keyboard(event: KeyboardEvent) {
-      if (event.defaultPrevented || closeId) return;
+      if (event.defaultPrevented || closeId || closeAllDiscards) return;
       if (isAuthoringDrawer(drawer)) {
         if (event.key === "Escape") { event.preventDefault(); drawerCommands.current?.close(); }
         if (event.key === "F5" || (event.ctrlKey || event.metaKey) && event.key === "Enter") event.preventDefault();
@@ -347,7 +362,7 @@ export function App() {
     }
     window.addEventListener("keydown", keyboard);
     return () => window.removeEventListener("keydown", keyboard);
-  }, [running, drawer, sidebar, action, closeId, surface]);
+  }, [running, drawer, sidebar, action, closeId, closeAllDiscards, surface]);
   function startResize(event: React.PointerEvent, type: "editor" | "explorer" | "builder") {
     const target = event.currentTarget as HTMLElement;
     target.setPointerCapture(event.pointerId);
@@ -440,7 +455,7 @@ export function App() {
         </div>
         <button className="button quiet close-all-tabs" disabled={closingAll || transitioning || Boolean(closeAllBlocked) || !state.documents.length}
           title={closeAllBlocked || "Close all query tabs, keep their drafts recoverable, and start a blank query"}
-          aria-label="Close all tabs" onClick={() => void closeAllTabs()}><Icon name="close" size={13}/>{closingAll ? "Closing..." : "Close all tabs"}</button>
+          aria-label="Close all tabs" onClick={requestCloseAll}><Icon name="close" size={13}/>{closingAll ? "Closing..." : "Close all tabs"}</button>
         </div>
         {tabNotice && <div className="tab-notice" role="status"><span>{tabNotice}</span><button className="icon-button" aria-label="Dismiss tab notice" onClick={() => setTabNotice("")}><Icon name="close" size={13}/></button></div>}
         {active ? <>
@@ -508,6 +523,16 @@ export function App() {
           setClosing(true);
           void action("document.close", { id: closeId }).then(() => setCloseId("")).catch(reason => setCloseError(errorMessage(reason))).finally(() => setClosing(false));
         }}>{closing ? "Working…" : "Discard and close"}</button>
+      </div>
+    </dialog>}
+    {closeAllDiscards && <dialog ref={closeAllDialog} className="close-query-dialog" aria-labelledby="close-all-heading" aria-describedby="close-all-warning" onCancel={event => { event.preventDefault(); if (!closingAll) setCloseAllDiscards(null); }}>
+      <h2 id="close-all-heading">Recoverable tabs are full</h2>
+      <p id="close-all-warning">Only 20 closed tabs can be kept for Reopen closed query. Closing all tabs will permanently discard the {closeAllDiscards.length} oldest recoverable draft{closeAllDiscards.length === 1 ? "" : "s"}:</p>
+      <ul className="muted">{closeAllDiscards.map(doc => <li key={doc.id}>{doc.title}</li>)}</ul>
+      <p className="muted">Saved library queries, run history and pinned results are not affected.</p>
+      <div className="dialog-actions">
+        <button className="button" autoFocus disabled={closingAll} onClick={() => setCloseAllDiscards(null)}>Cancel</button>
+        <button className="button danger-text" disabled={closingAll} onClick={() => void closeAllTabs(closeAllDiscards.map(doc => doc.id))}>{closingAll ? "Closing…" : "Discard oldest and close all"}</button>
       </div>
     </dialog>}
   </div>;
